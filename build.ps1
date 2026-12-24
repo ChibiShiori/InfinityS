@@ -24,8 +24,10 @@ try {
     $publish = Join-Path $out "client"
     & ./Traffic/Build.cmd $native
     if ($LASTEXITCODE) { throw "Native helper build or offline tests failed" }
+    $productVersion = (Get-Content -LiteralPath ./packaging/inputs.json -Raw -Encoding utf8 | ConvertFrom-Json).version
     $flags = @("-c", "Release", "--nologo", "-r", "win-x64", "--self-contained", "true",
         "-p:InfinityRuntime=10.0.16", "-p:PathMap=$PSScriptRoot=/_/src",
+        "-p:InfinityVersion=$productVersion",
         "-p:EnableSourceLink=false", "-p:DebugType=None", "-p:DebugSymbols=false",
         "-p:IncludeSourceRevisionInInformationalVersion=false")
     if ($Offline) {

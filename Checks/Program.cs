@@ -842,15 +842,15 @@ internal static class Tests
     {
         var bitmap=new FormatConvertedBitmap((BitmapSource)v.Icon,PixelFormats.Bgra32,null,0);
         int mid=bitmap.PixelWidth/2;
-        byte Gray(int y)
+        Color Sample(int x,int y)
         {
-            byte[] px=new byte[4]; bitmap.CopyPixels(new Int32Rect(mid,y,1,1),px,4,0);
-            if(px[0]!=px[1] || px[1]!=px[2] || px[3]!=255) throw new Exception("not an opaque monochrome icon");
-            return px[0];
+            byte[] px=new byte[4]; bitmap.CopyPixels(new Int32Rect(x,y,1,1),px,4,0);
+            return Color.FromArgb(px[3],px[2],px[1],px[0]);
         }
-        byte center=Gray(mid),pixel=Gray(mid/3);
+        // The Pixel mark leaves the center open. Sample the stroke at 5/8 width.
+        var ink=dark ? Color.FromRgb(248,246,241) : Color.FromRgb(7,9,14);
         Check(v.Wordmark.Text=="InfinityS" && v.Wordmark.Visibility==Visibility.Visible && v.BrandImage.Source==v.Icon && mid>=64 &&
-            center==(dark ? 0 : 255) && (dark ? pixel is >=48 and <=192 : pixel is >=63 and <=207),
+            Sample(mid,mid)==(dark ? Colors.Black : Colors.White) && Sample(mid+mid/4,mid)==ink,
             "theme-aware Pixel app icon, dark="+dark);
     }
 

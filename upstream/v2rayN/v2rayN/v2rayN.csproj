@@ -7,6 +7,8 @@
 		<UseWPF>true</UseWPF>
 		<Product>InfinityS</Product>
 		<AssemblyTitle>InfinityS</AssemblyTitle>
+		<FileVersion Condition="'$(InfinityVersion)' != ''">$(InfinityVersion).0</FileVersion>
+		<InformationalVersion Condition="'$(InfinityVersion)' != ''">$(InfinityVersion)</InformationalVersion>
 		<ApplicationIcon>Resources\InfinityS.ico</ApplicationIcon>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

@@ -9,8 +9,8 @@
 
 ```powershell
 $repo = 'OWNER/InfinityS'
-$tag = 'v1.0.0'
-$file = 'InfinityS-1.0.0-windows-x64-setup.exe'
+$tag = 'v1.0.1'
+$file = 'InfinityS-1.0.1-windows-x64-setup.exe'
 gh release download $tag --repo $repo --pattern $file --pattern SHA256SUMS.txt --dir .\downloads
 if ($LASTEXITCODE) { throw 'Download failed' }
 $row = @(Get-Content .\downloads\SHA256SUMS.txt | Where-Object { $_.EndsWith("  $file") })

@@ -28,6 +28,7 @@ pwsh -File ./Checks/verify_setup.ps1 -Release <输出的release目录>
 
 - `-UpstreamArchive` 可省略；公开发布前建议提供。`-Cache` 指定下载缓存，默认 `artifacts/downloads`。依赖全部缓存后可使用 `-Offline`，它不会执行在线 NuGet 公告检查；正式发布前另做在线依赖审查。
 - `packaging/inputs.json` 固定公开下载源、哈希和内核白名单；哈希变化时先审查来源，不要自动放行。编译器、未列入清单的上游工具和本机客户端配置不会被复制。运行时版本还需同步 `build.ps1`，版本变化同步安装说明、Agent 例子及许可声明。
+- 发布构建会把 `packaging/inputs.json` 中的 `version` 写入主程序文件属性、安装包和发行清单。上游程序集版本保留，供兼容性检查使用。
 - `artifacts/<时间>/release/` 只应有安装包、便携包、完整客户端源码、依赖源码和 `SHA256SUMS.txt` 五个文件。不要上传整个 `artifacts`、`client`、`preview` 或缓存目录。
 - Windows 安装包只为当前用户安装。向导允许输入完整路径或通过「浏览」选择目录。首次安装默认使用 `%LOCALAPPDATA%\Programs\InfinityS`，升级默认使用已登记的位置。选择新目录不会迁移旧配置。
 - `packaging/InfinityS-Desktop.svg` 引用同目录的 Pixel 透明 PNG 原图；配套 ICO 使用黑色图案和透明底，安装程序用于桌面快捷方式。`Resources/InfinityS.ico` 为主程序图标，深浅主题分别使用它和 `InfinityS.Light.ico` 设置窗口标识；四种托盘状态图标使用 Pixel 图案和各自的代理状态颜色，原 `v2rayN.ico` 保持独立。

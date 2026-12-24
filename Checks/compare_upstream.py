@@ -27,6 +27,13 @@ REVIEWED = GRIDS | {MANAGER, CONFIG_ITEMS, PACKAGES} | {APP + path for path in (
     STATUS, "v2rayN/ServiceLib/Manager/CoreManager.cs", "v2rayN/ServiceLib/Services/WindowsJobService.cs"}
 CORE_TESTS = "v2rayN/ServiceLib.Tests/Manager/CoreManagerTests.cs"
 REVIEWED.add(CORE_TESTS)
+TRAY_ICONS = {
+    APP + "Resources/NotifyIcon1.ico": "883fb90d8c90c9a77cb224a622a0128766cb0b4cce7cd92f2e0800d943459f20",
+    APP + "Resources/NotifyIcon2.ico": "030e4bd7d51ecdfcdddf5e6845663574cf257b7c7f93f5346c1a2d1683d3f99e",
+    APP + "Resources/NotifyIcon3.ico": "c5e57263769ccffe6fd5c3defd07cd462c98d3a6170b571375a41ac9ddeb2091",
+    APP + "Resources/NotifyIcon4.ico": "69853ed3922197e62310499586e921b21c67c905ff5249bb0271e5b7db5d6187",
+}
+REVIEWED.update(TRAY_ICONS)
 BINDING = re.compile(r"this[.]BindCommand[(]ViewModel, *[a-zA-Z]+ *=> *[a-zA-Z]+[.]([a-zA-Z0-9_]+), *[a-zA-Z]+ *=> *[a-zA-Z]+[.]([a-zA-Z0-9_]+)")
 
 
@@ -103,6 +110,8 @@ def main():
     current = {key: (UP / key).read_bytes() for key in original}
     changed = {key for key, old in original.items() if old.replace(b"\r\n", b"\n") != current[key].replace(b"\r\n", b"\n")}
     require(not changed - REVIEWED, "unreviewed changes: " + str(changed - REVIEWED))
+    for path, digest in TRAY_ICONS.items():
+        require(hashlib.sha256(current[path]).hexdigest() == digest, "unexpected tray icon: " + path)
     # Additional diagnostics tests must preserve the original elevation tests.
     require(text(current[CORE_TESTS]).startswith(text(original[CORE_TESTS]).rstrip().removesuffix("}")),
             "upstream core manager tests changed")
@@ -198,7 +207,7 @@ def main():
         return
     out = ["# Windows 功能核对表", "", f"基线：[v2rayN 7.25.6](https://github.com/2dust/v2rayN/tree/{REV})，Windows WPF 版本。", "",
            "按原始提交压缩包比对；这是源码入口清单，不是所有命令都执行成功的证明。菜单数包括分隔层级中的子菜单，不含运行时动态生成项。",
-           "主工具栏仅移除「推广」、相邻分隔线和对应点击事件，其他菜单及三种布局按 XML 结构核验；节点、选择器和路由表只允许指定样式变化。状态栏模型新增节点别名和 TUN 权限检查；将窗口图标与托盘状态分离，保留原托盘逻辑。另核对弹窗标题、日志绑定及复制操作。核对其余视图命名元素、命令绑定、按键与点击处理。未列为适配的原文件逐份比对内容（忽略换行符）。", "",
+           "主工具栏仅移除「推广」、相邻分隔线和对应点击事件，其他菜单及三种布局按 XML 结构核验；节点、选择器和路由表只允许指定样式变化。状态栏模型新增节点别名和 TUN 权限检查；窗口和托盘采用 Pixel 图标，托盘保留原有状态色和路由图标逻辑。另核对弹窗标题、日志绑定及复制操作。核对其余视图命名元素、命令绑定、按键与点击处理。未列为适配的原文件逐份比对内容（忽略换行符）。", "",
            "| 视图 | 命名元素 | 菜单项 | 右键菜单 | 命令绑定 |", "|---|---:|---:|---:|---:|"]
     out += ["| {} | {} | {} | {} | {} |".format(*r) for r in rows]
     out += ["", "## 直接命令绑定", "", "| 视图 | 命令 | 控件 |", "|---|---|---|"]
