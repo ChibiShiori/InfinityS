@@ -848,8 +848,10 @@ internal static class Tests
             if(px[0]!=px[1] || px[1]!=px[2] || px[3]!=255) throw new Exception("not an opaque monochrome icon");
             return px[0];
         }
+        byte center=Gray(mid),pixel=Gray(mid/3);
         Check(v.Wordmark.Text=="InfinityS" && v.Wordmark.Visibility==Visibility.Visible && v.BrandImage.Source==v.Icon && mid>=64 &&
-            Gray(mid)==(dark ? 255 : 0) && Gray(mid/3)==(dark ? 0 : 255),"inverted high-resolution infinity icon, dark="+dark);
+            center==(dark ? 0 : 255) && (dark ? pixel is >=48 and <=192 : pixel is >=63 and <=207),
+            "theme-aware Pixel app icon, dark="+dark);
     }
 
     static void CheckMark(Center v, BitmapSource image, bool dark, bool complete)

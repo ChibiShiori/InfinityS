@@ -30,7 +30,7 @@ pwsh -File ./Checks/verify_setup.ps1 -Release <输出的release目录>
 - `packaging/inputs.json` 固定公开下载源、哈希和内核白名单；哈希变化时先审查来源，不要自动放行。编译器、未列入清单的上游工具和本机客户端配置不会被复制。运行时版本还需同步 `build.ps1`，版本变化同步安装说明、Agent 例子及许可声明。
 - `artifacts/<时间>/release/` 只应有安装包、便携包、完整客户端源码、依赖源码和 `SHA256SUMS.txt` 五个文件。不要上传整个 `artifacts`、`client`、`preview` 或缓存目录。
 - Windows 安装包只为当前用户安装。向导允许输入完整路径或通过「浏览」选择目录。首次安装默认使用 `%LOCALAPPDATA%\Programs\InfinityS`，升级默认使用已登记的位置。选择新目录不会迁移旧配置。
-- `packaging/InfinityS-Desktop.svg` 是桌面快捷方式图标的矢量原稿。打包时将配套的 `InfinityS-Desktop.ico` 纳入文件清单，开始菜单和主程序仍使用原图标。
+- `packaging/InfinityS-Desktop.svg` 引用同目录的 Pixel 透明 PNG 原图；配套 ICO 使用黑色图案和透明底，安装程序用于桌面快捷方式。`Resources/InfinityS.ico` 为主程序图标，深浅主题分别使用它和 `InfinityS.Light.ico` 设置窗口标识；四种托盘状态图标使用 Pixel 图案和各自的代理状态颜色，原 `v2rayN.ico` 保持独立。
 - `packaging/install.ps1` 可通过 `-InstallDirectory 'D:\Apps\InfinityS'` 指定目录。直接调用安装包时使用 `/S /D=D:\Apps\InfinityS`，大写 `/D=` 必须放在最后，路径含空格时也不加引号。
 - 隔离测试使用 `/S /NOINTEGRATION /D=<新目录>`，跳过快捷方式和卸载注册表写入。测试校验哈希、带中文和空格的目录、安装、占用保护、覆盖更新与卸载，不能替代干净虚拟机和真实网络实测。
 - 合并前手动确认托盘、网络断线恢复、TUN 权限及不同 DPI 行为。仅在授权的测试网络和测试机上验证真实切换、UAC、WFP 和 ETW。用户代理或订阅不得作为测试夹具。

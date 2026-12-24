@@ -21,7 +21,7 @@ MANAGER = "v2rayN/ServiceLib/Manager/AppManager.cs"
 CONFIG_ITEMS = "v2rayN/ServiceLib/Models/Configs/ConfigItems.cs"
 PACKAGES = "v2rayN/Directory.Packages.props"
 REVIEWED = GRIDS | {MANAGER, CONFIG_ITEMS, PACKAGES} | {APP + path for path in ("App.xaml", "App.xaml.cs", "v2rayN.csproj", "Common/SimpleViewLocator.cs",
-            "Common/UI.cs", "Manager/WindowsManager.cs", "Views/StatusBarView.xaml.cs", "Views/MsgView.xaml.cs",
+            "Common/UI.cs", "Manager/WindowsManager.cs", "Views/StatusBarView.xaml", "Views/StatusBarView.xaml.cs", "Views/MsgView.xaml.cs",
             "ViewModels/ThemeSettingViewModel.cs", "Converters/DelayColorConverter.cs", "Converters/MaterialDesignFonts.cs",
             "Views/MainWindow.xaml", "Views/MainWindow.xaml.cs", "Views/ProfilesView.xaml.cs")} | {
     STATUS, "v2rayN/ServiceLib/Manager/CoreManager.cs", "v2rayN/ServiceLib/Services/WindowsJobService.cs"}
@@ -147,6 +147,11 @@ def main():
     require(text(original[CONFIG_ITEMS]).replace("public bool EnableHWA { get; set; } = false;",
             "public bool EnableHWA { get; set; } = OperatingSystem.IsWindows();") == text(current[CONFIG_ITEMS]),
             "unexpected changes to application defaults")
+    old, new = (text(files[VIEWS + "StatusBarView.xaml"]) for files in (original, current))
+    require(old.count('IconSource="/Resources/v2rayN.ico"') == old.count('ToolTipText="v2rayN"') == 1 and
+            new == old.replace('IconSource="/Resources/v2rayN.ico"', 'IconSource="/Resources/InfinityS.ico"', 1)
+                     .replace('ToolTipText="v2rayN"', 'ToolTipText="InfinityS"', 1),
+            "unexpected tray branding")
     old_main, new_main = (ET.fromstring(files[MAIN]) for files in (original, current))
     require(new_main.tag.endswith("}ReactiveUserControl"), "management must be a child view")
     # Remove just the pinned promotion menu and its preceding separator before comparing all other entries.
