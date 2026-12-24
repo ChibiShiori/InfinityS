@@ -302,6 +302,33 @@ public class CoreManager
             && isNonWindows;
     }
 
+    private const string XrayPublicPlaintextVlessError = "vless without TLS or other encryption is prohibited";
+    private const string XrayPublicPlaintextVlessAdvice = "Xray 拒绝启动。该 VLESS 节点连接公网 IP 且未启用加密。请核对服务端配置并启用 TLS、REALITY 或 VLESS Encryption。若服务端仅支持明文，请评估风险后再选择兼容的内核（如 sing-box）。";
+
+    public static bool IsXrayPublicPlaintextVlessError(string? message)
+    {
+        return message?.Contains(XrayPublicPlaintextVlessError, StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private Func<bool, string, Task>? GetCoreUpdateFunc(CoreInfo? coreInfo)
+    {
+        var update = _updateFunc;
+        if (coreInfo?.CoreType != ECoreType.Xray || update is null)
+        {
+            return update;
+        }
+
+        var adviceShown = 0;
+        return async (notify, message) =>
+        {
+            await update(notify, message);
+            if (IsXrayPublicPlaintextVlessError(message) && Interlocked.CompareExchange(ref adviceShown, 1, 0) == 0)
+            {
+                await update(false, XrayPublicPlaintextVlessAdvice);
+            }
+        };
+    }
+
     private async Task<ProcessService?> RunProcess(CoreInfo? coreInfo, string configPath, bool displayLog, bool mayNeedSudo, bool isTunLaunch = false)
     {
         var fileName = CoreInfoManager.Instance.GetCoreExecFile(coreInfo, out var msg);
@@ -346,7 +373,7 @@ public class CoreManager
             displayLog: displayLog,
             redirectInput: false,
             environmentVars: environmentVars,
-            updateFunc: _updateFunc
+            updateFunc: GetCoreUpdateFunc(coreInfo)
         );
 
         if (Utils.IsWindows())

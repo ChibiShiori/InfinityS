@@ -292,7 +292,11 @@
           </DockPanel>
           <DockPanel Margin="0,0,0,16">
             <CheckBox Name="MotionSwitch" DockPanel.Dock="Right" Click="Changed" AutomationProperties.Name="动态视觉"/>
-            <StackPanel><TextBlock Text="动态视觉" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Caption}" Text="控制背景、导航下划线和 Wi-Fi 名称扫光。关闭后仍更新网速曲线。" Margin="0,4,0,0"/></StackPanel>
+            <StackPanel><TextBlock Text="动态视觉" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Caption}" Text="控制背景、导航下划线、Wi-Fi 名称扫光等动效。关闭后仍更新网速曲线。" Margin="0,4,0,0"/></StackPanel>
+          </DockPanel>
+          <DockPanel Margin="0,0,0,16">
+            <CheckBox Name="RippleSwitch" DockPanel.Dock="Right" Click="Changed" AutomationProperties.Name="背景水波纹"/>
+            <StackPanel><TextBlock Text="背景水波纹" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Caption}" Text="关闭后隐藏背景水波纹，其他动效不受影响。" Margin="0,4,0,0"/></StackPanel>
           </DockPanel>
           <DockPanel Margin="0,0,0,16">
             <CheckBox Name="BootSwitch" DockPanel.Dock="Right" Click="Changed" AutomationProperties.Name="启动动画"/>

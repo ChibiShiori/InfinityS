@@ -45,11 +45,14 @@ internal partial class FloatWindow : Window
                 ApplyPendingPosition(beforeLayout: false);
             else
                 FitScreen();
+            UpdateUnlockTarget();
         };
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible && !pendingRestore) FitScreen();
+            UpdateUnlockTarget();
         };
+        LocationChanged += (_, _) => UpdateUnlockTarget();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -57,12 +60,14 @@ internal partial class FloatWindow : Window
         base.OnSourceInitialized(e);
         source = HwndSource.FromVisual(this) as HwndSource;
         source?.AddHook(HandleWindowMessage);
+        ApplyMousePassThrough();
         if (pendingRestore) ApplyPendingPosition(beforeLayout: true);
     }
 
     protected override void OnClosed(EventArgs e)
     {
         closed = true;
+        UpdateUnlockTarget();
         source?.RemoveHook(HandleWindowMessage);
         source = null;
         base.OnClosed(e);
@@ -71,6 +76,7 @@ internal partial class FloatWindow : Window
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);
+        UpdateUnlockTarget();
         if (!dragging && !closed) Dispatcher.BeginInvoke(new Action(FitScreen));
     }
 
@@ -82,6 +88,28 @@ internal partial class FloatWindow : Window
         if (msg == WM_DISPLAYCHANGE || (msg == WM_SETTINGCHANGE && wp == (IntPtr)SPI_SETWORKAREA))
             Dispatcher.BeginInvoke(new Action(FitScreen));
         return IntPtr.Zero;
+    }
+
+    [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] static extern int SetWindowLongW(IntPtr hwnd, int index, int value);
+
+    void ApplyMousePassThrough()
+    {
+        // HTTRANSPARENT only continues hit testing within our thread. On a layered
+        // window WS_EX_TRANSPARENT lets Windows deliver input to other processes too.
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        const int GwlExStyle = -20, WsExTransparent = 0x20;
+        int style = GetWindowLongW(hwnd, GwlExStyle);
+        int next = shell.FloatLocked ? style | WsExTransparent : style & ~WsExTransparent;
+        if (next != style) SetWindowLongW(hwnd, GwlExStyle, next);
+    }
+
+    void UpdateUnlockTarget()
+    {
+        // The popup owns a separate HWND and does not follow its owner when it moves.
+        if (UnlockTarget.IsOpen) UnlockTarget.IsOpen = false;
+        if (!closed && IsLoaded && IsVisible && shell.FloatLocked) UnlockTarget.IsOpen = true;
     }
 
     void ToggleLock(object sender, RoutedEventArgs e)
@@ -106,6 +134,8 @@ internal partial class FloatWindow : Window
         string label = locked ? "解锁悬浮窗" : "锁定悬浮窗";
         LockButton.ToolTip = locked ? label : label + "，防止误触";
         System.Windows.Automation.AutomationProperties.SetName(LockButton, label);
+        ApplyMousePassThrough();
+        UpdateUnlockTarget();
     }
 
     internal void Refresh(FloatAction next, string? node, string target, bool external)

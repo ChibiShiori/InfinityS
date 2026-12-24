@@ -22,7 +22,7 @@ try {
 }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("InfinityS-QA-" + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $tmp
-$dir = Join-Path $tmp 'test install'
+$dir = Join-Path $tmp '自选目录 with spaces\InfinityS'
 $params = "/S /NOINTEGRATION /D=$dir"
 function Invoke-Setup([string]$Path, [string]$Arguments, [int]$Expected = 0) {
     $p = Start-Process -FilePath $Path -ArgumentList $Arguments -PassThru -Wait
@@ -45,6 +45,7 @@ try {
     Invoke-Setup $setup $params 80
     if ((Get-Content -LiteralPath "$dir/v2rayN.exe") -ne "foreign-client") { throw "Overwrote existing client" }
     Remove-Item -LiteralPath "$dir/v2rayN.exe"
+    [IO.Directory]::Delete($dir)
     Invoke-Setup $setup $params
     if ((Verify $dir) -ne $expected) { throw "Installer differs from portable" }
     $lock = [IO.File]::Open("$dir/v2rayN.exe", "Open", "Read", "Read")
@@ -62,7 +63,7 @@ try {
     }
     $left = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force | Where-Object Name -ne "sentinel")
     if ($left.Count) { throw "Unexpected remaining files: $($left.Name -join ', ')" }
-    Write-Output "PASS: hashes, portable parity, conflict guard, install, lock, repair, uninstall and synthetic data retention"
+    Write-Output "PASS: hashes, portable parity, Unicode path with spaces, conflict guard, install, lock, repair, uninstall and synthetic data retention"
 } finally {
     Remove-Item -LiteralPath $tmp -Force -Recurse
 }

@@ -29,7 +29,10 @@ pwsh -File ./Checks/verify_setup.ps1 -Release <输出的release目录>
 - `-UpstreamArchive` 可省略；公开发布前建议提供。`-Cache` 指定下载缓存，默认 `artifacts/downloads`。依赖全部缓存后可使用 `-Offline`，它不会执行在线 NuGet 公告检查；正式发布前另做在线依赖审查。
 - `packaging/inputs.json` 固定公开下载源、哈希和内核白名单；哈希变化时先审查来源，不要自动放行。编译器、未列入清单的上游工具和本机客户端配置不会被复制。运行时版本还需同步 `build.ps1`，版本变化同步安装说明、Agent 例子及许可声明。
 - `artifacts/<时间>/release/` 只应有安装包、便携包、完整客户端源码、依赖源码和 `SHA256SUMS.txt` 五个文件。不要上传整个 `artifacts`、`client`、`preview` 或缓存目录。
-- Windows 安装包为当前用户安装。`/S /NOINTEGRATION /D=<新目录>` 供隔离测试，最后一个参数是目录。测试校验哈希、安装、占用保护、覆盖更新与卸载，不写入快捷方式和卸载注册表项。测试不等同于干净虚拟机和真实网络实测。
+- Windows 安装包只为当前用户安装。向导允许输入完整路径或通过「浏览」选择目录。首次安装默认使用 `%LOCALAPPDATA%\Programs\InfinityS`，升级默认使用已登记的位置。选择新目录不会迁移旧配置。
+- `packaging/InfinityS-Desktop.svg` 是桌面快捷方式图标的矢量原稿。打包时将配套的 `InfinityS-Desktop.ico` 纳入文件清单，开始菜单和主程序仍使用原图标。
+- `packaging/install.ps1` 可通过 `-InstallDirectory 'D:\Apps\InfinityS'` 指定目录。直接调用安装包时使用 `/S /D=D:\Apps\InfinityS`，大写 `/D=` 必须放在最后，路径含空格时也不加引号。
+- 隔离测试使用 `/S /NOINTEGRATION /D=<新目录>`，跳过快捷方式和卸载注册表写入。测试校验哈希、带中文和空格的目录、安装、占用保护、覆盖更新与卸载，不能替代干净虚拟机和真实网络实测。
 - 合并前手动确认托盘、网络断线恢复、TUN 权限及不同 DPI 行为。仅在授权的测试网络和测试机上验证真实切换、UAC、WFP 和 ETW。用户代理或订阅不得作为测试夹具。
 
 ## 发布

@@ -451,6 +451,7 @@ internal static class Tests
     {
         byte[] rgba=new byte[4]; bitmap.CopyPixels(new Int32Rect(x,y,1,1),rgba,4,0); return rgba[3];
     }
+    [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr hwnd,int index);
     static void CheckFloat(string root,string output)
     {
         var store=new PlanStore(Path.Combine(root,"floating.json"));
@@ -578,13 +579,26 @@ internal static class Tests
         finally { grip.SetValue(f,false); }
         Click(f.Dismiss);
         Check(!store.Load().Float && v.Ball.IsChecked==false && calls==0,"hiding monitor never stops the service");
-        Toggle(true); Click(f.LockButton); Toggle(false);
+        // WPF hit testing alone cannot tell whether Explorer can receive a double-click.
+        const int GwlExStyle=-20, WsExTransparent=0x20;
+        int Style() => GetWindowLongW(new System.Windows.Interop.WindowInteropHelper(f).EnsureHandle(),GwlExStyle);
+        Toggle(true);
+        int unlocked=Style();
+        Click(f.LockButton);
+        Check((unlocked & WsExTransparent)==0 && Style()==(unlocked | WsExTransparent),
+            "locking enables system-wide mouse pass-through without changing other window styles");
+        Toggle(false);
         Check(!store.Load().Float && store.Load().FloatLocked,"main settings can hide a locked monitor without unlocking it");
         f.Close(); v.Close();
         v=new Center(store,()=>calls++,()=>calls++,true); Toggle(true); f=v.FloatPanel!;
         Check(f.LockButton.IsEnabled && !f.Grip.IsEnabled && !f.Power.IsEnabled && !f.Dismiss.IsEnabled,
             "monitor restores the saved lock when recreated");
-        Click(f.LockButton); RightClick();
+        int restored=Style();
+        Check((restored & WsExTransparent)!=0 && !f.UnlockTarget.IsOpen,
+            "restored lock applies at HWND creation without leaving a hidden monitor's unlock target on screen");
+        Click(f.LockButton);
+        Check(Style()==(restored & ~WsExTransparent),"unlock restores native mouse input");
+        RightClick();
         Check(!store.Load().Float && !store.Load().FloatLocked && calls==0,"right-click hides after unlocking");
         f.Close();v.Close();
         CheckFloatPosition(root);
@@ -1419,6 +1433,14 @@ internal static class Tests
         Click(v.Replay); Check(v.Intro.Visibility==Visibility.Collapsed,"reduced motion also suppresses manual replay");
         v.MotionSwitch.IsChecked=true;v.MotionSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(store.Load().Motion && !v.Flow.Playing,"re-enable motion without starting a hidden preview");
+        Check(v.RippleSwitch.IsChecked == true && v.Atmosphere.Visibility == Visibility.Visible,"background ripples default to visible");
+        v.RippleSwitch.IsChecked = false; v.RippleSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Click(v.OptionsTab); Click(v.OverviewTab);
+        Check(store.Load().Motion && !store.Load().BackgroundRipple && v.Atmosphere.Visibility == Visibility.Collapsed && !v.Flow.Playing,
+            "disabling ripples alone persists across navigation without disabling other motion");
+        v.RippleSwitch.IsChecked = true; v.RippleSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(store.Load().BackgroundRipple && v.Atmosphere.Visibility == Visibility.Visible && !v.Flow.Playing,
+            "restoring the background respects the hidden preview");
         for(int j=0;j<68;j++) v.Chart.Add(180000+(long)(Math.Pow(Math.Sin(j*.21),4)*2300000+Math.Pow(Math.Cos(j*.66),2)*430000),46000+(long)(Math.Pow(Math.Sin(j*.37),6)*780000));
         Check(v.Chart.Samples==60,"graph retains 60 samples");
         void DemoMetrics()

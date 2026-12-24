@@ -64,7 +64,7 @@ public partial class Center : Window
         section=sender; nativePage=sender==NativeTab;
         bool managing=sender==ManageTab;
         WorkspaceHost.Visibility=managing ? Visibility.Visible : Visibility.Collapsed;
-        Atmosphere.Visibility=Backdrop.Visibility=Scroller.Visibility=managing ? Visibility.Collapsed : Visibility.Visible;
+        Backdrop.Visibility=Scroller.Visibility=managing ? Visibility.Collapsed : Visibility.Visible;
         UpdateFlow();
         UpdateStartButton();
         foreach (var (b,page) in new[] { (OverviewTab,OverviewPage), (RulesTab,RulesPage), (SavingsTab,SavingsPage), (UsageTab,UsagePage), (OptionsTab,OptionsPage) })
@@ -111,7 +111,7 @@ public partial class Center : Window
             Smart.IsChecked = prefs.Smart; Auto.IsChecked = prefs.Auto; Ball.IsChecked = prefs.Float; Collapse.IsChecked = prefs.Collapse;
             Keep.IsChecked = prefs.Keep; Warn.IsChecked = prefs.Warn; Metered.IsChecked = p.Metered;
             LockWifi.IsChecked = p.Protect;
-            MotionSwitch.IsChecked=prefs.Motion; BootSwitch.IsChecked=prefs.Intro;
+            MotionSwitch.IsChecked=prefs.Motion; RippleSwitch.IsChecked=prefs.BackgroundRipple; BootSwitch.IsChecked=prefs.Intro;
             FillSavings();
             LinkedName.Text = p.App.Length == 0 ? "未设置 · 客户端打开后可联动一个程序" : Path.GetFileName(p.App);
             LinkedName.ToolTip = p.App;
@@ -162,10 +162,16 @@ public partial class Center : Window
         { prefs.Theme = Appearance.SelectedIndex; prefs.Accent = AccentBox.SelectedIndex; ApplyAppearance(); }
         if (sender == Shortcut) { prefs.Key = Shortcut.SelectedIndex; InstallShortcut(); }
         if (sender == Ball) UpdateFloat();
-        if (sender==MotionSwitch || sender==BootSwitch)
+        if (sender == MotionSwitch || sender == RippleSwitch || sender == BootSwitch)
         {
-            prefs.Motion=MotionSwitch.IsChecked==true; prefs.Intro=BootSwitch.IsChecked==true; UpdateFlow();
-            Say(prefs.Motion?"已更新动效设置。":"已暂停背景、启动和按键动画，数据仍会更新。");
+            prefs.Motion = MotionSwitch.IsChecked == true;
+            prefs.BackgroundRipple = RippleSwitch.IsChecked == true;
+            prefs.Intro = BootSwitch.IsChecked == true;
+            UpdateFlow();
+            if (sender == RippleSwitch)
+                Say(prefs.BackgroundRipple ? "已开启背景水波纹。" : "已关闭背景水波纹。");
+            else
+                Say(prefs.Motion ? "已更新动效设置。" : "已暂停动效，数据仍会更新。");
         }
         RenderState(); Save();
     }

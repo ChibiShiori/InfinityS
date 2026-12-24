@@ -79,6 +79,7 @@ def dependencies(cache, client, release):
         z.write(HERE / "inputs.json", "inputs.json")
         z.write(ROOT / "THIRD_PARTY.md", "THIRD_PARTY.md")
     shutil.copyfile(ROOT / "THIRD_PARTY.md", client / "THIRD_PARTY.md")
+    shutil.copyfile(HERE / "InfinityS-Desktop.ico", client / "InfinityS-Desktop.ico")
     nuget(licenses)
 
 

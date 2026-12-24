@@ -54,6 +54,7 @@ internal sealed class Prefs
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? FloatTop { get; set; }
     public bool Motion { get; set; } = true;
+    public bool BackgroundRipple { get; set; } = true;
     public bool Intro { get; set; } = true;
     public int PerSession { get; set; }
     public int Monthly { get; set; } = 10;

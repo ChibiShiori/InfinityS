@@ -36,4 +36,11 @@ public class CoreManagerTests
     {
         await CoreManager.ShouldRunAsSudo(isTunLaunch: true, coreType, isNonWindows: true).Should().BeFalse();
     }
+
+    [Test]
+    public async Task IsXrayPublicPlaintextVlessError_RecognizesXrayMessageOnly()
+    {
+        await CoreManager.IsXrayPublicPlaintextVlessError("app/proxyman/outbound: vless without TLS or other encryption is prohibited unless the server address is a private IP or domain").Should().BeTrue();
+        await CoreManager.IsXrayPublicPlaintextVlessError("failed to start core: connection refused").Should().BeFalse();
+    }
 }
