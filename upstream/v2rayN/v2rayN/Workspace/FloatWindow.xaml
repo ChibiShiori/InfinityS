@@ -70,6 +70,16 @@
           </Button>
         </DockPanel>
       </StackPanel>
+      <!-- Only the lock needs a mouse target above the click-through window. The icon stays in Readings. -->
+      <Popup x:Name="UnlockTarget" PlacementTarget="{Binding ElementName=LockButton}" Placement="Center"
+             AllowsTransparency="True" StaysOpen="True">
+        <Button Style="{StaticResource TinyIcon}" Focusable="False" Cursor="Hand" Click="ToggleLock"
+                ToolTip="解锁悬浮窗" AutomationProperties.Name="解锁悬浮窗">
+          <Button.Template>
+            <ControlTemplate TargetType="Button"><Border Background="{StaticResource HitArea}"/></ControlTemplate>
+          </Button.Template>
+        </Button>
+      </Popup>
     </Grid>
     <Border Name="Drawer" Background="{DynamicResource DrawerPanel}" Visibility="Collapsed" CornerRadius="11" Padding="14,7,14,11" Margin="0,2,0,0">
       <StackPanel>

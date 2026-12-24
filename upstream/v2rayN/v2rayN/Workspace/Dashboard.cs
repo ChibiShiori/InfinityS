@@ -11,6 +11,8 @@ public partial class Center
     bool nativePage, bootPlaying;
     internal readonly LiquidBackdrop Flow = new();
     bool CanMove => prefs.Motion && SystemParameters.ClientAreaAnimation;
+    bool CanAnimateDashboard => CanMove && !preview && !bootPlaying && section != ManageTab &&
+        IsVisible && WindowState != WindowState.Minimized && !closing;
     void Adapt(object sender, SizeChangedEventArgs e)
     {
         bool compact = e.NewSize.Width < 925;
@@ -58,7 +60,7 @@ public partial class Center
         StateChanged+=(_,_)=>{ if (WindowState==WindowState.Minimized) StopIntro(); UpdateCaption(); UpdateFlow(); };
         SetupPanel.SizeChanged+=(_,_)=>FitWorkspace();
         Scroller.SizeChanged+=(_,_)=>FitWorkspace();
-        foreach(var cb in new[]{CostSwitch,BlockSwitch,AlertSwitch,Ball,LockWifi,Warn,MotionSwitch,BootSwitch,Auto,Smart,Collapse,Keep,Metered})
+        foreach(var cb in new[]{CostSwitch,BlockSwitch,AlertSwitch,Ball,LockWifi,Warn,MotionSwitch,RippleSwitch,BootSwitch,Auto,Smart,Collapse,Keep,Metered})
         {
             if(cb.Parent is not DockPanel row || row.Children[^1] is not StackPanel label) continue;
             label.Background=Brushes.Transparent;label.Cursor=Cursors.Hand;
@@ -80,7 +82,7 @@ public partial class Center
     }
     void UpdateNameMotion()
     {
-        bool play = Flow.Playing && Current.IsVisible && !preview;
+        bool play = CanAnimateDashboard && Current.IsVisible;
         if (play != (Current.OpacityMask != null)) Motion.Sweep(Current, play);
     }
     void UpdateFlow()
@@ -88,8 +90,8 @@ public partial class Center
         bool active = CanMove && !preview;
         if (!active && Motion.GetActive(this)) PointTab(null, false);
         Motion.SetActive(this, active);
-        Flow.Playing = active && !bootPlaying && section != ManageTab && IsVisible &&
-            WindowState != WindowState.Minimized && !closing;
+        Atmosphere.Visibility = section == ManageTab || !prefs.BackgroundRipple ? Visibility.Collapsed : Visibility.Visible;
+        Flow.Playing = CanAnimateDashboard && prefs.BackgroundRipple;
         UpdateNameMotion();
     }
     Storyboard Launch => (Storyboard)Intro.Resources["Launch"];

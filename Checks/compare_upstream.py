@@ -25,6 +25,8 @@ REVIEWED = GRIDS | {MANAGER, CONFIG_ITEMS, PACKAGES} | {APP + path for path in (
             "ViewModels/ThemeSettingViewModel.cs", "Converters/DelayColorConverter.cs", "Converters/MaterialDesignFonts.cs",
             "Views/MainWindow.xaml", "Views/MainWindow.xaml.cs", "Views/ProfilesView.xaml.cs")} | {
     STATUS, "v2rayN/ServiceLib/Manager/CoreManager.cs", "v2rayN/ServiceLib/Services/WindowsJobService.cs"}
+CORE_TESTS = "v2rayN/ServiceLib.Tests/Manager/CoreManagerTests.cs"
+REVIEWED.add(CORE_TESTS)
 BINDING = re.compile(r"this[.]BindCommand[(]ViewModel, *[a-zA-Z]+ *=> *[a-zA-Z]+[.]([a-zA-Z0-9_]+), *[a-zA-Z]+ *=> *[a-zA-Z]+[.]([a-zA-Z0-9_]+)")
 
 
@@ -101,6 +103,9 @@ def main():
     current = {key: (UP / key).read_bytes() for key in original}
     changed = {key for key, old in original.items() if old.replace(b"\r\n", b"\n") != current[key].replace(b"\r\n", b"\n")}
     require(not changed - REVIEWED, "unreviewed changes: " + str(changed - REVIEWED))
+    # Additional diagnostics tests must preserve the original elevation tests.
+    require(text(current[CORE_TESTS]).startswith(text(original[CORE_TESTS]).rstrip().removesuffix("}")),
+            "upstream core manager tests changed")
     require(text(original[PACKAGES]).replace('Include="YamlDotNet" Version="18.1.0"',
             'Include="YamlDotNet" Version="18.1.2"').splitlines() == text(current[PACKAGES]).splitlines(),
             "unexpected dependency change")

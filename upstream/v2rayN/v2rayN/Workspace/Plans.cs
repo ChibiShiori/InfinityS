@@ -50,6 +50,7 @@ internal sealed class Prefs
     public int FloatTransparency { get; set; } = 100;
     public string FloatTextColor { get; set; } = "";
     public bool Motion { get; set; } = true;
+    public bool BackgroundRipple { get; set; } = true;
     public bool Intro { get; set; } = true;
     public int PerSession { get; set; }
     public int Monthly { get; set; } = 10;

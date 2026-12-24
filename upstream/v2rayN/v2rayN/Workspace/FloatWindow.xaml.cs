@@ -11,6 +11,7 @@ internal partial class FloatWindow : Window
 {
     readonly Center shell;
     bool reflecting, dragging, switching;
+    Point? drawerOrigin;
     FloatAction action;
     string exitTarget = "";
 
@@ -26,6 +27,38 @@ internal partial class FloatWindow : Window
         Left = Math.Max(area.Left, area.Right - Width - 18);
         Top = area.Top + 48;
         SizeChanged += (_, _) => FitScreen();
+        Loaded += (_, _) => UpdateUnlockTarget();
+        IsVisibleChanged += (_, _) => UpdateUnlockTarget();
+        LocationChanged += (_, _) => UpdateUnlockTarget();
+        DpiChanged += (_, _) => UpdateUnlockTarget();
+    }
+
+    [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] static extern int SetWindowLongW(IntPtr hwnd, int index, int value);
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        ApplyMousePassThrough();
+    }
+
+    void ApplyMousePassThrough()
+    {
+        // HTTRANSPARENT only continues hit testing within our thread. On a layered
+        // window WS_EX_TRANSPARENT lets Windows deliver input to other processes too.
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        const int GwlExStyle = -20, WsExTransparent = 0x20;
+        int style = GetWindowLongW(hwnd, GwlExStyle);
+        int next = shell.FloatLocked ? style | WsExTransparent : style & ~WsExTransparent;
+        if (next != style) SetWindowLongW(hwnd, GwlExStyle, next);
+    }
+
+    void UpdateUnlockTarget()
+    {
+        // The popup owns a separate HWND and does not follow its owner when it moves.
+        if (UnlockTarget.IsOpen) UnlockTarget.IsOpen = false;
+        if (IsLoaded && IsVisible && shell.FloatLocked) UnlockTarget.IsOpen = true;
     }
 
     void ToggleLock(object sender, RoutedEventArgs e)
@@ -50,6 +83,8 @@ internal partial class FloatWindow : Window
         string label = locked ? "解锁悬浮窗" : "锁定悬浮窗";
         LockButton.ToolTip = locked ? label : label + "，防止误触";
         System.Windows.Automation.AutomationProperties.SetName(LockButton, label);
+        ApplyMousePassThrough();
+        UpdateUnlockTarget();
     }
 
     internal void Refresh(FloatAction next, string? node, string target, bool external)
@@ -139,16 +174,34 @@ internal partial class FloatWindow : Window
     void ShowDetails(bool open)
     {
         CancelConfirmation();
+        bool wasOpen = Details.Visibility == Visibility.Visible;
+        if (open && !wasOpen) RememberDrawerOrigin();
         Details.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         Drawer.Visibility = Details.Visibility;
         Chevron.Text = open ? "\uE70E" : "\uE70D";
         if (open) RefreshChoices();
+        else if (wasOpen) RestoreDrawerOrigin();
+    }
+
+    void RememberDrawerOrigin() => drawerOrigin ??= new Point(Left, Top);
+
+    void RestoreDrawerOrigin()
+    {
+        if (drawerOrigin is null) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (!IsVisible) { drawerOrigin = null; return; }
+            if (Details.Visibility == Visibility.Visible || ConfirmStop.Visibility == Visibility.Visible) return;
+            if (drawerOrigin is not { } saved) return;
+            Left = saved.X; Top = saved.Y; drawerOrigin = null; FitScreen();
+        }));
     }
     void PowerClick(object sender, RoutedEventArgs e)
     {
         if (!Power.IsEnabled) return;
         if (action != FloatAction.Exit) { shell.RunFloatAction(action); return; }
         if (Details.Visibility == Visibility.Visible) ShowDetails(false);
+        RememberDrawerOrigin();
         StopNote.Text = "退出客户端并停止服务？退出网络：" + exitTarget;
         Drawer.Visibility = ConfirmStop.Visibility = Visibility.Visible; Power.IsEnabled = false; Stay.Focus();
     }
@@ -160,9 +213,11 @@ internal partial class FloatWindow : Window
     void CancelStop(object sender, RoutedEventArgs e) => CancelConfirmation();
     internal void CancelConfirmation()
     {
+        bool wasOpen = ConfirmStop.Visibility == Visibility.Visible;
         ConfirmStop.Visibility = Visibility.Collapsed;
         Drawer.Visibility = Details.Visibility;
         if (action == FloatAction.Exit) Power.IsEnabled = shell.IsEnabled;
+        if (wasOpen) RestoreDrawerOrigin();
     }
     void OnKey(object sender, KeyEventArgs e)
     {
