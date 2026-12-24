@@ -346,6 +346,10 @@ internal static class Tests
         prefs.Keep=false; prefs.Add(new(now,"Plan","blocked","no"));
         Check(prefs.Log.Count==30 && prefs.Log[0].Usage=="31","bounded and optional log");
         prefs.Active=prefs.Active with { Protect=false }; store.Save(prefs); Check(!store.Load().Active.Protect,"guard opt-out persists");
+        Check(store.Load().FloatLeft==null && store.Load().FloatTop==null,"new preferences omit floating position until saved");
+        prefs.FloatLeft=-640; prefs.FloatTop=240; store.Save(prefs);
+        var loadedPos=store.Load();
+        Check(loadedPos.FloatLeft==-640 && loadedPos.FloatTop==240,"negative multi-monitor coordinates round-trip through network.json");
     }
     static IEnumerable<DependencyObject> Visuals(DependencyObject root)
     {
@@ -583,6 +587,241 @@ internal static class Tests
         Click(f.LockButton); RightClick();
         Check(!store.Load().Float && !store.Load().FloatLocked && calls==0,"right-click hides after unlocking");
         f.Close();v.Close();
+        CheckFloatPosition(root);
+    }
+
+    static void CheckFloatPosition(string root)
+    {
+        DisplayArea[] single=[new(new(0,0,1920,1040),1,1,true)];
+        DisplayArea[] shrunk=[new(new(0,0,1280,680),1,1,true)];
+        DisplayArea[] dualLeft=[new(new(0,0,1920,1040),1,1,true),new(new(-1920,0,0,1040),1,1,false)];
+        DisplayArea[] dualTop=[new(new(0,0,1920,1040),1,1,true),new(new(0,-1080,1920,-40),1,1,false)];
+        DisplayArea[] mixedDpi=[new(new(0,0,2560,1540),1.5,1.5,true),new(new(2560,0,4480,1040),1,1,false)];
+        DisplayArea[] tiny=[new(new(0,0,240,100),1,1,true)];
+
+        Check(FloatWindow.ResolvePosition(null,null,334,140,single)==(1568,48),"default overlay position aligns to top-right of primary work area");
+        Check(FloatWindow.ResolvePosition(500,null,334,140,single)==(1568,48) && FloatWindow.ResolvePosition(null,300,334,140,single)==(1568,48),
+            "incomplete saved coordinates fall back to default position");
+        Check(FloatWindow.ResolvePosition(420,260,334,140,single)==(420,260),"in-bounds saved position restores verbatim");
+        Check(FloatWindow.ResolvePosition(1750,960,334,140,single)==(1586,900),"partially off-screen coordinates clamp inside work area");
+        Check(FloatWindow.ResolvePosition(int.MaxValue,int.MaxValue,334,140,single)==(1586,900)
+            && FloatWindow.ResolvePosition(int.MinValue,int.MinValue,334,140,single)==(0,0),
+            "extreme coordinates clamp without arithmetic overflow");
+        Check(FloatWindow.ResolvePosition(1500,820,334,140,shrunk)==(946,540),"resolution shrink clamps saved coordinates into new bounds");
+        Check(FloatWindow.ResolvePosition(-1200,200,334,140,dualLeft)==(-1200,200),"secondary monitor with negative X restores intact");
+        Check(FloatWindow.ResolvePosition(-1200,200,334,140,single)==(0,200),"disconnecting left secondary monitor clamps back onto primary");
+        Check(FloatWindow.ResolvePosition(600,-500,334,140,dualTop)==(600,-500),"secondary monitor with negative Y restores intact");
+        Check(FloatWindow.ResolvePosition(600,-500,334,140,single)==(600,0),"disconnecting upper secondary monitor clamps back onto primary");
+        Check(FloatWindow.ResolvePosition(4146,200,334,140,mixedDpi)==(4146,200),"mixed-DPI secondary edge uses target monitor DPI without drift");
+        Check(FloatWindow.ResolvePosition(4146,200,334,140,[mixedDpi[0]])==(2059,200),"disconnecting mixed-DPI secondary clamps with primary DPI width");
+        Check(FloatWindow.ResolvePosition(2460,200,334,140,mixedDpi)==(2560,200),"straddling window snaps to monitor with larger visible fraction");
+        Check(FloatWindow.ResolvePosition(50,50,334,140,tiny)==(0,0) && FloatWindow.ResolvePosition(null,null,334,140,tiny)==(0,0),
+            "screen smaller than overlay pins safely to top-left");
+
+        var currentDisplays=dualLeft;
+        FloatWindow.DisplayOverride=()=>currentDisplays;
+        var dragField=typeof(FloatWindow).GetField("dragging",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
+        static void MoveTo(FloatWindow fw,int px,int py)
+        {
+            var dpi=VisualTreeHelper.GetDpi(fw);
+            fw.Left=px/dpi.DpiScaleX;
+            fw.Top=py/dpi.DpiScaleY;
+        }
+        void EndDrag(FloatWindow fw)
+        {
+            dragField.SetValue(fw,true);
+            fw.Grip.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){ RoutedEvent=UIElement.LostMouseCaptureEvent });
+        }
+        try
+        {
+            var path=Path.Combine(root,"float-pos.json");
+            File.WriteAllText(path,"{\"Plans\":[{\"Name\":\"默认方案\",\"Start\":\"\",\"Mode\":2,\"End\":\"\"}]}");
+            var store=new PlanStore(path);
+            Check(store.Load().FloatLeft==null && store.Load().FloatTop==null,"legacy network.json without float coordinates loads cleanly");
+
+            var v=new Center(store,()=>{},()=>{},true);
+            void Toggle(bool on) { v.Ball.IsChecked=on; v.Ball.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
+            Toggle(true); var f=v.FloatPanel!;
+            Check(f.CurrentPosition()==(1568,48),"first open uses primary monitor default position");
+
+            MoveTo(f,1850,1010); EndDrag(f);
+            var afterClamp=store.Load();
+            Check(f.CurrentPosition()==(1586,900) && afterClamp.FloatLeft==1586 && afterClamp.FloatTop==900,
+                "drag end clamps out-of-bounds position and persists to network.json");
+
+            MoveTo(f,-1100,240); EndDrag(f);
+            var onSecondary=store.Load();
+            Check(f.CurrentPosition()==(-1100,240) && onSecondary.FloatLeft==-1100 && onSecondary.FloatTop==240,
+                "drag end persists secondary monitor coordinates");
+
+            MoveTo(f,-950,310); Click(f.Dismiss);
+            var afterDismiss=store.Load();
+            Check(!afterDismiss.Float && afterDismiss.FloatLeft==-950 && afterDismiss.FloatTop==310,
+                "dismissing overlay persists its position before hiding");
+
+            currentDisplays=single;
+            Toggle(true);
+            Check(f.CurrentPosition()==(0,310),"reopening after disconnecting secondary monitor clamps into remaining display");
+
+            MoveTo(f,640,220); Click(f.LockButton); Toggle(false);
+            var afterLockedHide=store.Load();
+            Check(!afterLockedHide.Float && afterLockedHide.FloatLocked && afterLockedHide.FloatLeft==640 && afterLockedHide.FloatTop==220,
+                "hiding locked overlay from settings persists its position");
+            v.Close();
+
+            // Exiting when the overlay was never opened in this session must preserve saved coordinates.
+            v=new Center(store,()=>{},()=>{},true);
+            v.Close();
+            var afterIdleExit=store.Load();
+            Check(afterIdleExit.FloatLeft==640 && afterIdleExit.FloatTop==220,
+                "exiting without opening overlay preserves previously saved position");
+
+            v=new Center(store,()=>{},()=>{},true);
+            Toggle(true); f=v.FloatPanel!;
+            Check(f.CurrentPosition()==(640,220),"recreating overlay restores saved position");
+            Click(f.LockButton);
+            MoveTo(f,720,330);
+            f.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,0,MouseButton.Right){ RoutedEvent=UIElement.MouseRightButtonUpEvent });
+            var afterRightHide=store.Load();
+            Check(!afterRightHide.Float && afterRightHide.FloatLeft==720 && afterRightHide.FloatTop==330,
+                "right-click hide persists updated position");
+
+            Toggle(true);
+            MoveTo(f,1080,520);
+            v.Close();
+            var afterExit=store.Load();
+            Check(afterExit.Float && afterExit.FloatLeft==1080 && afterExit.FloatTop==520,
+                "closing app persists open overlay position to network.json");
+
+            // Simulate resolution shrink between sessions before reopening.
+            currentDisplays=[new(new(0,0,800,500),1,1,true)];
+            v=new Center(store,()=>{},()=>{},true);
+            Toggle(false); Toggle(true); f=v.FloatPanel!;
+            Check(f.CurrentPosition()==(466,360),"reopening after resolution shrink clamps saved position onto visible area");
+            v.Close();
+
+            // Expanding settings near the bottom edge shifts up to fit, and collapsing restores the pre-expansion anchor.
+            currentDisplays=single;
+            v=new Center(store,()=>{},()=>{},true);
+            Toggle(true); f=v.FloatPanel!;
+            var clampMethod=typeof(FloatWindow).GetMethod("ClampCurrentPosition",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
+            var applyPending=typeof(FloatWindow).GetMethod("ApplyPendingPosition",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
+            var pendingField=typeof(FloatWindow).GetField("pendingRestore",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
+            var dragStartedField=typeof(FloatWindow).GetField("dragStarted",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
+            var dragMovedField=typeof(FloatWindow).GetField("dragMoved",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
+            void SimulateLayout(FloatWindow fw,double h)
+            {
+                fw.Height=h;
+                if ((bool)pendingField.GetValue(fw)!) applyPending.Invoke(fw,[false]);
+                else clampMethod.Invoke(fw,null);
+            }
+            void ClickHeaderNoMove(FloatWindow fw)
+            {
+                dragField.SetValue(fw,true);
+                dragStartedField.SetValue(fw,true);
+                dragMovedField.SetValue(fw,false);
+                fw.Grip.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){ RoutedEvent=UIElement.LostMouseCaptureEvent });
+            }
+            SimulateLayout(f,140);
+            MoveTo(f,1586,900); EndDrag(f);
+            Check(f.CurrentPosition()==(1586,900),"bottom-edge float starts at saved anchor");
+            Click(f.Expand);
+            SimulateLayout(f,460);
+            Check(f.CurrentPosition()!.Value.Top<900,"expanding drawer near bottom shifts overlay upward into work area");
+
+            // Clicking or double-clicking the header without dragging must not wipe the anchor or overwrite network.json.
+            ClickHeaderNoMove(f);
+            var afterNoMoveClick=store.Load();
+            Check(afterNoMoveClick.FloatLeft==1586 && afterNoMoveClick.FloatTop==900,
+                "clicking header without moving while expanded does not overwrite saved anchor");
+            Click(f.Expand);
+            SimulateLayout(f,140);
+            Check(f.CurrentPosition()==(1586,900),"collapsing drawer restores overlay to its pre-expansion bottom position");
+
+            // Re-opening the drawer before collapse layout finishes must retain the original anchor.
+            Click(f.Expand);
+            SimulateLayout(f,460);
+            Click(f.Expand);
+            Click(f.Expand);
+            SimulateLayout(f,460);
+            Click(f.Expand);
+            SimulateLayout(f,140);
+            Check(f.CurrentPosition()==(1586,900),"rapid collapse and re-expand before layout retains original bottom anchor");
+
+            // Locking while expanded collapses the drawer and restores the pre-expansion anchor.
+            Click(f.Expand);
+            SimulateLayout(f,460);
+            Click(f.LockButton);
+            SimulateLayout(f,140);
+            Check(f.Drawer.Visibility==Visibility.Collapsed && f.CurrentPosition()==(1586,900),
+                "locking while expanded collapses drawer and restores pre-expansion position");
+            Click(f.LockButton);
+
+            // Dragging while expanded replaces the anchor so collapsing keeps the new position.
+            Click(f.Expand);
+            SimulateLayout(f,460);
+            MoveTo(f,500,200); EndDrag(f);
+            Click(f.Expand);
+            SimulateLayout(f,140);
+            Check(f.CurrentPosition()==(500,200),"dragging while drawer is open clears anchor and keeps new position after collapse");
+
+            // Hiding while expanded persists the original pre-expansion anchor, not the temporary shifted-up position.
+            MoveTo(f,1586,900); EndDrag(f);
+            Click(f.Expand);
+            SimulateLayout(f,460);
+            Check(f.CurrentPosition()!.Value.Top<900,"expanded drawer is temporarily shifted upward before hide");
+            Click(f.Dismiss);
+            var afterExpandedDismiss=store.Load();
+            Check(afterExpandedDismiss.FloatLeft==1586 && afterExpandedDismiss.FloatTop==900,
+                "hiding while expanded persists pre-expansion anchor instead of shifted position");
+
+            // ConfirmStop near the bottom restores on cancel, persists anchor if hidden then closed before layout, and restores on immediate reopen.
+            Toggle(true);
+            Click(f.Expand);
+            SimulateLayout(f,140);
+            Check(f.CurrentPosition()==(1586,900),"reopening hidden expanded drawer and collapsing still restores bottom anchor");
+            f.Refresh(FloatAction.Exit,"演示节点 01","Home",false);
+            Click(f.Power);
+            SimulateLayout(f,260);
+            Check(f.ConfirmStop.Visibility==Visibility.Visible && f.CurrentPosition()!.Value.Top<900,
+                "opening exit confirmation near bottom shifts overlay upward into work area");
+            Click(f.Stay);
+            SimulateLayout(f,140);
+            Check(f.CurrentPosition()==(1586,900),"cancelling exit confirmation restores overlay to bottom anchor");
+
+            Click(f.Power);
+            SimulateLayout(f,260);
+            Check(f.ConfirmStop.Visibility==Visibility.Visible && f.CurrentPosition()!.Value.Top<900,
+                "exit confirmation shifts up before hide-and-reopen test");
+            Click(f.Dismiss);
+            Toggle(true);
+            SimulateLayout(f,140);
+            Check(f.CurrentPosition()==(1586,900),"hiding during exit confirmation then immediately reopening restores bottom anchor after collapse layout");
+
+            f.Refresh(FloatAction.Exit,"演示节点 01","Home",false);
+            Click(f.Power);
+            SimulateLayout(f,260);
+            Check(f.ConfirmStop.Visibility==Visibility.Visible && f.CurrentPosition()!.Value.Top<900,
+                "exit confirmation shifts up before hide-and-close test");
+            Click(f.Dismiss);
+            v.Close();
+            var afterConfirmHideClose=store.Load();
+            Check(afterConfirmHideClose.FloatLeft==1586 && afterConfirmHideClose.FloatTop==900 && f.PersistPosition()==null,
+                "exiting right after hiding exit confirmation before layout still persists bottom anchor and closed window reports null");
+
+            // Closing the app directly while settings drawer is expanded persists the pre-expansion anchor.
+            v=new Center(store,()=>{},()=>{},true);
+            Toggle(true); f=v.FloatPanel!;
+            SimulateLayout(f,140);
+            Click(f.Expand);
+            SimulateLayout(f,460);
+            Check(f.CurrentPosition()!.Value.Top<900,"expanded drawer shifts up before app exit");
+            v.Close();
+            var afterExpandedExit=store.Load();
+            Check(afterExpandedExit.FloatLeft==1586 && afterExpandedExit.FloatTop==900,
+                "closing app while drawer is expanded persists pre-expansion anchor");
+        }
+        finally { FloatWindow.DisplayOverride=null; }
     }
 
     static void CheckIcon(Center v, bool dark)
